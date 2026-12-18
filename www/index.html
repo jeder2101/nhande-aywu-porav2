@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Nhande Aywu Porã — Guarani TUPI-GUARANI</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="layout-responsivo.css">
 </head>
 <body>
 <header>
@@ -247,7 +246,7 @@
 <div class="lesson-overlay" id="lesson-overlay">
   <div class="lesson-box">
     <div class="lesson-top">
-      <button class="close-lesson" onclick="closeLesson()">✕ Sair</button>
+      <button type="button" class="close-lesson" onclick="closeLesson()">✕ Sair</button>
       <div class="progress-track">
         <div class="progress-fill" id="lesson-progress-fill"></div>
       </div>
@@ -258,8 +257,9 @@
       <div class="question-sub" id="q-sub"></div>
       <div id="q-body"></div>
       <div class="feedback-area" id="q-feedback"></div>
-      <button class="primary-action" id="q-action-btn" onclick="handleQuestionAction()">Verificar Resposta</button>
+      <button type="button" class="primary-action" id="q-action-btn" onclick="handleQuestionAction()">Verificar Resposta</button>
     </div>
+    <div id="completion-stage" style="display:none;"></div>
   </div>
 </div>
 <script>
@@ -2183,6 +2183,7 @@ function renderUnits() {
       const isDone = state.completedPhases.includes(phase.id);
       const diff = getPhaseDifficulty(phaseIdx);
       const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "phase-btn " + diff.cls + (isDone ? " completed" : "");
       btn.onclick = () => openLesson(unit, phase);
       btn.innerHTML = `
@@ -2212,10 +2213,6 @@ function escapeHtml(text) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function escapeRegExp(text) {
-  return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function highlightPositionInWord(word) {
@@ -2255,20 +2252,46 @@ function renderPositionLearningFeedback(q, isCorrect) {
   }
 
   return `
-    <div class="position-learning-feedback">
-      <strong>${isCorrect ? "Como essa forma se estrutura:" : "Observe a estrutura e o sentido:"}</strong>
-      <div class="position-full-form">Palavra completa: ${highlight.html} — <span>${escapeHtml(ans)}</span></div>
-      <div>A parte destacada funciona como marca de relação (posição, direção, tempo ou companhia) ligada à base da palavra.</div>
+    <div class="position-feedback-card">
+      <div class="position-feedback-title">${isCorrect ? "Posição identificada na palavra" : "Dica de leitura da posição"}</div>
+      <div class="position-feedback-word">${highlight.html}</div>
+      <div class="position-feedback-tip">${escapeHtml(q.tip || "Observe a terminação destacada: ela indica lugar, direção, destino ou tempo.")}</div>
     </div>
   `;
 }
-
 
 let activeLesson = null;
 let qIndex = 0;
 let selectedOption = null;
 let answeredCurrent = false;
 let lessonCorrectCount = 0;
+
+function getNextPhaseEntry(currentPhaseId) {
+  for (let uIdx = 0; uIdx < UNITS_DATA.length; uIdx++) {
+    const unit = UNITS_DATA[uIdx];
+    const pIdx = unit.phases.findIndex(p => p.id === currentPhaseId);
+    if (pIdx !== -1) {
+      if (pIdx + 1 < unit.phases.length) {
+        return { unit, phase: unit.phases[pIdx + 1] };
+      }
+      if (uIdx + 1 < UNITS_DATA.length && UNITS_DATA[uIdx + 1].phases.length > 0) {
+        return { unit: UNITS_DATA[uIdx + 1], phase: UNITS_DATA[uIdx + 1].phases[0] };
+      }
+    }
+  }
+  return null;
+}
+
+function resetLessonStages() {
+  const qStage = document.getElementById("question-stage");
+  const cStage = document.getElementById("completion-stage");
+  if (qStage) qStage.style.display = "";
+  if (cStage) {
+    cStage.style.display = "none";
+    cStage.innerHTML = "";
+  }
+}
+
 function openLesson(unit, phase) {
   activeLesson = {
     unit,
@@ -2282,34 +2305,51 @@ function openLesson(unit, phase) {
   selectedOption = null;
   answeredCurrent = false;
   lessonCorrectCount = 0;
+  resetLessonStages();
   document.getElementById("lesson-overlay").classList.add("active");
   renderCurrentQuestion();
 }
+
+function restartCurrentLesson() {
+  if (!activeLesson) return;
+  openLesson(activeLesson.unit, activeLesson.phase);
+}
+
+function openNextPhase() {
+  if (!activeLesson) return;
+  const next = getNextPhaseEntry(activeLesson.phase.id);
+  if (next) {
+    openLesson(next.unit, next.phase);
+  } else {
+    closeLesson();
+  }
+}
+
 function closeLesson() {
   document.getElementById("lesson-overlay").classList.remove("active");
+  resetLessonStages();
   activeLesson = null;
 }
+
 function renderCurrentQuestion() {
   if (!activeLesson) return;
-  const total = activeLesson.questions.length;
   const q = activeLesson.questions[qIndex];
+  const total = activeLesson.questions.length;
   selectedOption = null;
   answeredCurrent = false;
-  document.getElementById("lesson-step-label").textContent = (qIndex + 1) + "/" + total;
-  document.getElementById("lesson-progress-fill").style.width = Math.round((qIndex / total) * 100) + "%";
+  document.getElementById("lesson-step-label").textContent = `${qIndex + 1}/${total}`;
+  document.getElementById("lesson-progress-fill").style.width = `${(qIndex / total) * 100}%`;
   document.getElementById("q-prompt").textContent = q.q;
-  const subEl = document.getElementById("q-sub");
-  subEl.textContent = "";
-  subEl.style.display = "none";
+  document.getElementById("q-sub").textContent = `Fase ${activeLesson.phase.id}: ${activeLesson.phase.title} • Dica: ${activeLesson.phase.tip}`;
   const fb = document.getElementById("q-feedback");
   fb.className = "feedback-area";
-  fb.style.display = "none";
-  fb.innerHTML = "";
+  fb.textContent = "";
   const btn = document.getElementById("q-action-btn");
   btn.textContent = "Verificar Resposta";
+  btn.disabled = true;
   const body = document.getElementById("q-body");
-  body.innerHTML = '<div class="options-list" id="q-options"></div>';
-  const optsContainer = document.getElementById("q-options");
+  body.innerHTML = `<div class="options-grid" id="q-options"></div>`;
+  const optsGrid = document.getElementById("q-options");
   q.shuffledOpts.forEach(opt => {
     const optBtn = document.createElement("button");
     optBtn.type = "button";
@@ -2317,52 +2357,49 @@ function renderCurrentQuestion() {
     optBtn.textContent = opt;
     optBtn.onclick = () => {
       if (answeredCurrent) return;
-      selectedOption = opt;
       document.querySelectorAll("#q-options .option-btn").forEach(b => b.classList.remove("selected"));
       optBtn.classList.add("selected");
+      selectedOption = opt;
+      btn.disabled = false;
     };
-    optsContainer.appendChild(optBtn);
+    optsGrid.appendChild(optBtn);
   });
 }
+
 function handleQuestionAction() {
   if (!activeLesson) return;
   const q = activeLesson.questions[qIndex];
   const fb = document.getElementById("q-feedback");
   const btn = document.getElementById("q-action-btn");
   if (!answeredCurrent) {
-    if (!selectedOption) {
-      fb.className = "feedback-area err";
-      fb.style.display = "block";
-      fb.textContent = "Selecione uma alternativa antes de verificar.";
-      return;
-    }
+    if (!selectedOption) return;
     answeredCurrent = true;
-    const isCorrect = (selectedOption === q.ans);
+    const isCorrect = selectedOption === q.ans;
     recordAnswer(q.term, isCorrect, 5);
-    document.querySelectorAll("#q-options .option-btn").forEach(b => {
-      b.disabled = true;
-      if (b.textContent === q.ans) b.classList.add("correct");
-      if (b.textContent === selectedOption && !isCorrect) b.classList.add("wrong");
+    document.querySelectorAll("#q-options .option-btn").forEach(optBtn => {
+      if (optBtn.textContent === q.ans) optBtn.classList.add("correct");
+      else if (optBtn.textContent === selectedOption && !isCorrect) optBtn.classList.add("wrong");
     });
+    const posFeedback = renderPositionLearningFeedback(q, isCorrect);
     if (isCorrect) {
       lessonCorrectCount += 1;
       fb.className = "feedback-area ok";
-      fb.style.display = "block";
-      fb.innerHTML = "✅ <strong>Porã ete!</strong> Resposta correta (+5 XP)." + renderPositionLearningFeedback(q, true);
+      fb.innerHTML = `✅ <strong>Porã ete!</strong> Resposta correta (+5 XP).${posFeedback}`;
     } else {
       fb.className = "feedback-area err";
-      fb.style.display = "block";
-      fb.innerHTML = `❌ Quase lá! A resposta correta é: <strong>${escapeHtml(q.ans)}</strong>.` + renderPositionLearningFeedback(q, false);
+      fb.innerHTML = `❌ Quase lá! A resposta correta é: <strong>${escapeHtml(q.ans)}</strong>.${posFeedback}`;
     }
-    btn.textContent = (qIndex + 1 < activeLesson.questions.length) ? "Próxima Pergunta →" : "Concluir Fase";
+    btn.textContent = (qIndex + 1 < activeLesson.questions.length) ? "Próxima Questão →" : "Concluir Fase 🎉";
+    btn.disabled = false;
   } else {
-    if (qIndex + 1 < activeLesson.questions.length) {
-      qIndex += 1;
+    qIndex += 1;
+    if (qIndex < activeLesson.questions.length) {
       renderCurrentQuestion();
     } else {
       document.getElementById("lesson-progress-fill").style.width = "100%";
       const pct = Math.round((lessonCorrectCount / activeLesson.questions.length) * 100);
-      if (pct >= 60 && !state.completedPhases.includes(activeLesson.phase.id)) {
+      const passed = pct >= 60;
+      if (passed && !state.completedPhases.includes(activeLesson.phase.id)) {
         state.completedPhases.push(activeLesson.phase.id);
         state.xp += 15;
         touchDailyStreak(15);
@@ -2370,74 +2407,82 @@ function handleQuestionAction() {
         updateHeaderStats();
       }
       renderUnits();
-      document.getElementById("question-stage").innerHTML = `
-        <div style="text-align:center;padding:12px 0;">
-          <div style="font-size:2.4rem;margin-bottom:8px;">🌿</div>
-          <h3 style="font-size:1.35rem;color:var(--accent-lime);margin-bottom:8px;">Fase ${activeLesson.phase.id} Finalizada!</h3>
-          <p style="color:var(--text-muted);margin-bottom:16px;">
-            Você acertou <strong>${lessonCorrectCount}</strong> de <strong>${activeLesson.questions.length}</strong> questões (<strong>${pct}%</strong>).
-            ${pct >= 60 ? "<br><strong style='color:var(--accent-gold);'>Fase marcada como concluída (+15 XP bônus)!</strong>" : "<br>Continue praticando para atingir 60% ou mais!"}
-          </p>
-          <button class="primary-action" onclick="closeLesson()">Voltar para a Trilha</button>
-        </div>
-      `;
+      const nextEntry = getNextPhaseEntry(activeLesson.phase.id);
+      const qStage = document.getElementById("question-stage");
+      const cStage = document.getElementById("completion-stage");
+      if (qStage) qStage.style.display = "none";
+      if (cStage) {
+        cStage.style.display = "block";
+        cStage.innerHTML = `
+          <div style="text-align:center;padding:12px 0;">
+            <div style="font-size:2.4rem;margin-bottom:8px;">🌿</div>
+            <h3 style="font-size:1.35rem;color:var(--accent-lime);margin-bottom:8px;">Fase ${activeLesson.phase.id} Finalizada!</h3>
+            <p style="color:var(--text-muted);margin-bottom:16px;">
+              Você acertou <strong>${lessonCorrectCount}</strong> de <strong>${activeLesson.questions.length}</strong> questões (<strong>${pct}%</strong>).
+              ${passed ? "<br><strong style='color:var(--accent-gold);'>Fase marcada como concluída (+15 XP bônus)!</strong>" : "<br>Continue praticando para atingir 60% ou mais!"}
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+              <button type="button" class="btn-secondary" onclick="restartCurrentLesson()">🔁 Jogar novamente</button>
+              ${nextEntry ? `<button type="button" class="primary-action" onclick="openNextPhase()">Próxima fase (Fase ${nextEntry.phase.id}) →</button>` : ""}
+              <button type="button" class="btn-secondary" onclick="closeLesson()">Voltar para a Trilha</button>
+            </div>
+          </div>
+        `;
+      }
     }
   }
 }
+
 let selectedVerbId = VERBOS_TUPI_GUARANI[0].id;
-let selectedTense = "presente";
-let selectedVerbTypeFilter = "ALL";
+let verbTypeFilter = "ALL";
+let activeTenseTab = "presente";
 function setVerbTypeFilter(type) {
-  selectedVerbTypeFilter = type;
+  verbTypeFilter = type;
   ["ALL", "Oral", "Nasal"].forEach(t => {
     const el = document.getElementById("filter-type-" + t);
     if (el) el.classList.toggle("active", t === type);
   });
   renderVerbList();
 }
-function getFilteredVerbs() {
-  const q = (document.getElementById("verb-search")?.value || "").toLowerCase().trim();
-  return VERBOS_TUPI_GUARANI.filter(v => {
-    const matchesType = (selectedVerbTypeFilter === "ALL") || (v.mode === selectedVerbTypeFilter);
-    const matchesQuery = !q || v.infinitive.toLowerCase().includes(q) || v.pt.toLowerCase().includes(q) || v.cat.toLowerCase().includes(q);
-    return matchesType && matchesQuery;
-  });
-}
 function renderVerbList() {
+  const query = (document.getElementById("verb-search")?.value || "").toLowerCase().trim();
   const container = document.getElementById("verb-list-container");
   if (!container) return;
-  const list = getFilteredVerbs();
-  const totalEl = document.getElementById("verb-total-counter");
-  const filtEl = document.getElementById("verb-filtered-counter");
-  if (totalEl) totalEl.textContent = VERBOS_TUPI_GUARANI.length;
-  if (filtEl) filtEl.textContent = `${list.length} exibidos`;
-  if (list.length > 0 && !list.some(v => v.id === selectedVerbId)) {
-    selectedVerbId = list[0].id;
+  const filtered = VERBOS_TUPI_GUARANI.filter(v => {
+    const matchesType = (verbTypeFilter === "ALL") || (v.mode === verbTypeFilter);
+    const matchesQuery = !query ||
+      v.infinitive.toLowerCase().includes(query) ||
+      v.pt.toLowerCase().includes(query) ||
+      v.cat.toLowerCase().includes(query) ||
+      v.mode.toLowerCase().includes(query);
+    return matchesType && matchesQuery;
+  });
+  document.getElementById("verb-total-counter").textContent = VERBOS_TUPI_GUARANI.length;
+  document.getElementById("verb-filtered-counter").textContent = `${filtered.length} exibidos`;
+  if (filtered.length > 0 && !filtered.some(v => v.id === selectedVerbId)) {
+    selectedVerbId = filtered[0].id;
   }
   container.innerHTML = "";
-  if (list.length === 0) {
-    container.innerHTML = '<div style="padding:14px;color:var(--text-muted);font-size:0.86rem;">Nenhum verbo encontrado com esse filtro.</div>';
+  if (filtered.length === 0) {
+    container.innerHTML = `<div style="padding:14px;color:var(--text-muted);font-size:0.88rem;">Nenhum verbo encontrado para esse filtro.</div>`;
     return;
   }
-  list.forEach(v => {
+  filtered.forEach((v, idx) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "verb-pick-btn" + (v.id === selectedVerbId ? " active" : "");
+    btn.className = "verb-item-btn" + (v.id === selectedVerbId ? " active" : "");
     btn.onclick = () => {
       selectedVerbId = v.id;
       renderVerbList();
       renderConjugationDetail();
     };
-    const badgeClass = v.mode === "Nasal" ? "mode-badge-nasal" : "mode-badge-oral";
+    const badgeCls = v.mode === "Nasal" ? "mode-badge-nasal" : "mode-badge-oral";
     btn.innerHTML = `
-      <div>
-        <div class="verb-pick-main">${v.infinitive}</div>
-        <div class="verb-pick-sub">${v.pt}</div>
+      <div class="verb-item-top">
+        <span class="verb-item-name">${idx + 1}. ${v.infinitive}</span>
+        <span class="${badgeCls}">${v.mode}</span>
       </div>
-      <div class="verb-badges-right">
-        <span class="${badgeClass}">${v.mode}</span>
-        <span class="verb-badge-tag">${v.cat}</span>
-      </div>
+      <div class="verb-item-pt">${v.pt} • <span style="opacity:0.8;">${v.cat}</span></div>
     `;
     container.appendChild(btn);
   });
@@ -2446,55 +2491,28 @@ function renderConjugationDetail() {
   const panel = document.getElementById("conjugation-detail-panel");
   if (!panel) return;
   const verb = VERBOS_TUPI_GUARANI.find(v => v.id === selectedVerbId) || VERBOS_TUPI_GUARANI[0];
-  const rows = verb.forms[selectedTense] || verb.forms.presente;
-  const isNeg = selectedTense === "negativa";
-  const modeBadge = verb.mode === "Nasal"
-    ? '<span class="mode-badge-nasal">🌬️ Verbo Nasal</span>'
-    : '<span class="mode-badge-oral">🌿 Verbo Oral</span>';
-  const tenses = [
-    { key: "presente", label: "Presente" },
-    { key: "passado", label: "Passado (-ma)" },
-    { key: "futuro", label: "Futuro (-ta)" },
-    { key: "futuro_rã", label: "Futuro (-rã)" },
-    { key: "vontade", label: "Vontade (-tse)" },
-    { key: "negativa", label: "Forma Negativa" }
-  ];
-  let negExamplesHtml = "";
-  if (isNeg && Array.isArray(verb.negExamples) && verb.negExamples.length > 0) {
-    negExamplesHtml = `
-      <div class="neg-examples-box">
-        <div class="neg-examples-title">
-          <span>💬 Exemplos Práticos de Frases Negativas (${verb.infinitive} • ${verb.mode})</span>
-          <span class="${verb.mode === "Nasal" ? "mode-badge-nasal" : "mode-badge-oral"}">${verb.mode === "Nasal" ? "Padrão Nasal: Na-...-ri" : "Padrão Oral: Nda-...-ry"}</span>
-        </div>
-        <div class="neg-example-list">
-          ${verb.negExamples.map(ex => `
-            <div class="neg-example-item">
-              <div class="neg-example-nh">“${ex.nh}”</div>
-              <div class="neg-example-pt">→ ${ex.pt}</div>
-              <span class="neg-example-tag">${ex.tag}</span>
-            </div>
-          `).join("")}
-        </div>
-      </div>
-    `;
-  }
+  const isNasal = verb.mode === "Nasal";
+  const rows = verb.forms[activeTenseTab] || verb.forms.presente;
+  const tenseLabels = {
+    presente: "Presente / Base",
+    passado: "Passado (-ma)",
+    futuro: "Futuro (-ta)",
+    futuro_rã: "Futuro (-rã)",
+    vontade: "Vontade (-tse)",
+    negativa: "Negativa"
+  };
+  const negPattern = isNasal ? "Na-...-ri" : "Nda-...-ry";
   panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
+    <div class="conj-header">
       <div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3 style="font-size:1.4rem;color:var(--accent-lime);">${verb.infinitive}</h3>
-          ${modeBadge}
-        </div>
-        <div style="color:var(--text-muted);font-size:0.92rem;margin-top:2px;">Significado: <strong>${verb.pt}</strong> • Categoria: ${verb.cat}</div>
+        <div class="conj-title">${verb.infinitive} <span class="${isNasal ? "mode-badge-nasal" : "mode-badge-oral"}">Verbo ${verb.mode}</span></div>
+        <div class="conj-sub">${verb.pt} • Categoria: <strong>${verb.cat}</strong> • Padrão negativo: <strong>${negPattern}</strong></div>
       </div>
-      <span class="unit-badge">Paradigma Oral / Nasal / Negativo</span>
+      <button type="button" class="btn-mini-train" onclick="recordAnswer('${verb.infinitive}', true, 5); renderConjugationDetail();">✅ Pratiquei (+5 XP)</button>
     </div>
-    <div class="tense-pills">
-      ${tenses.map(t => `
-        <button type="button" class="tense-btn ${t.key === "negativa" ? "neg-tab" : ""} ${selectedTense === t.key ? "active" : ""}" onclick="selectTense('${t.key}')">
-          ${t.label}
-        </button>
+    <div class="tense-tabs">
+      ${Object.keys(tenseLabels).map(key => `
+        <button type="button" class="tense-tab-btn ${activeTenseTab === key ? "active" : ""}" onclick="activeTenseTab='${key}'; renderConjugationDetail();">${tenseLabels[key]}</button>
       `).join("")}
     </div>
     <div style="overflow-x:auto;">
@@ -2510,104 +2528,92 @@ function renderConjugationDetail() {
           ${rows.map(r => `
             <tr>
               <td><strong>${r.pessoa}</strong></td>
-              <td class="conj-form-cell ${isNeg ? "neg-cell" : ""}">${r.nh}</td>
+              <td class="nh-form">${r.nh}</td>
               <td>${r.pt}</td>
             </tr>
           `).join("")}
         </tbody>
       </table>
     </div>
-    <div class="conj-note-box ${isNeg ? "neg-note" : ""}">
-      <strong>Nota gramatical (${verb.mode}):</strong> ${verb.note}
-      ${isNeg ? `<br><strong>Regra da Negativa:</strong> Em verbos orais usa-se predominantemente <em>Nda-...-ry</em>; em verbos nasais, a nasalidade favorece <em>Na-...-ri</em>.` : ""}
+    <div class="neg-examples-box">
+      <h4>🚫 Exemplos de Forma Negativa em Frases (${negPattern})</h4>
+      ${verb.negExamples.map(ex => `
+        <div class="neg-ex-row">
+          <div>
+            <div class="neg-ex-nh">${ex.nh}</div>
+            <div class="neg-ex-pt">${ex.pt}</div>
+          </div>
+          <span class="neg-ex-tag">${ex.tag}</span>
+        </div>
+      `).join("")}
     </div>
-    ${negExamplesHtml}
-    ${renderVerbQuestionStudy(verb)}
-    ${renderPostpositionStudy(verb)}
+    <div class="conj-note">
+      <strong>Nota gramatical (${verb.mode}):</strong> ${verb.note}
+    </div>
   `;
 }
 
-function renderVerbQuestionStudy(verb) {
-  return "";
-}
-
-function renderPostpositionStudy(verb) {
-  return "";
-}
-
-function selectTense(tenseKey) {
-  selectedTense = tenseKey;
-  renderConjugationDetail();
-}
-const ALPHABET_KEYS = ["ALL", "A", "DJ", "E", "GW", "I", "K", "M", "MB", "N", "ND", "NH", "O", "P", "R", "T", "TS", "TX", "U", "W", "Y"];
-let selectedAlpha = "ALL";
-function renderAlphabetBar() {
+const ALPHABET_GROUPS = ["ALL", "A", "DJ", "E", "GW", "I", "K", "M", "MB", "N", "ND", "NH", "O", "P", "R", "T", "TS", "TX", "U", "W", "Y"];
+let selectedLetter = "ALL";
+function buildAlphabetBar() {
   const bar = document.getElementById("alphabet-bar");
-  if (!bar) return;
   bar.innerHTML = "";
-  ALPHABET_KEYS.forEach(k => {
+  ALPHABET_GROUPS.forEach(letter => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "alpha-btn" + (selectedAlpha === k ? " active" : "");
-    btn.textContent = (k === "ALL") ? "Todas" : k;
+    btn.className = "alpha-btn" + (selectedLetter === letter ? " active" : "");
+    btn.textContent = letter === "ALL" ? "Todos" : letter;
     btn.onclick = () => {
-      selectedAlpha = k;
-      renderAlphabetBar();
+      selectedLetter = letter;
+      buildAlphabetBar();
       renderVocabularioIndigena();
     };
     bar.appendChild(btn);
   });
 }
 function renderVocabularioIndigena() {
-  const grid = document.getElementById("vocab-grid");
-  if (!grid) return;
   const q = (document.getElementById("vocab-search")?.value || "").toLowerCase().trim();
   const dialect = document.getElementById("vocab-dialect")?.value || "ALL";
+  const grid = document.getElementById("vocab-grid");
   const filtered = VOCABULARIO_INDIGENA_ALFABETICO.filter(item => {
-    const matchesAlpha = (selectedAlpha === "ALL") || (item.grupo === selectedAlpha);
-    let matchesDialect = true;
-    if (dialect === "COMUM") {
-      matchesDialect = item.codes.length === 0;
-    } else if (dialect !== "ALL") {
-      matchesDialect = item.codes.includes(dialect);
-    }
+    const matchesLetter = (selectedLetter === "ALL") || (item.grupo === selectedLetter);
+    const matchesDialect =
+      (dialect === "ALL") ||
+      (dialect === "COMUM" && item.codes.length === 0) ||
+      item.codes.includes(dialect);
     const matchesQuery = !q ||
       item.termo.toLowerCase().includes(q) ||
       item.significado.toLowerCase().includes(q) ||
       item.footerText.toLowerCase().includes(q);
-    return matchesAlpha && matchesDialect && matchesQuery;
+    return matchesLetter && matchesDialect && matchesQuery;
   });
-  const countLabel = document.getElementById("vocab-count-label");
-  if (countLabel) {
-    countLabel.textContent = `Exibindo ${filtered.length} de ${VOCABULARIO_INDIGENA_ALFABETICO.length} verbetes (ordenados alfabeticamente de A a Y)`;
-  }
+  document.getElementById("vocab-count-label").textContent =
+    `Exibindo ${filtered.length} de ${VOCABULARIO_INDIGENA_ALFABETICO.length} verbetes (ordem alfabética A–Y)`;
   grid.innerHTML = "";
   if (filtered.length === 0) {
-    grid.innerHTML = '<div style="grid-column:1/-1;padding:20px;text-align:center;color:var(--text-muted);">Nenhum verbete encontrado para esse filtro.</div>';
+    grid.innerHTML = `<div class="dict-card"><div class="dict-meaning">Nenhum verbete encontrado para esse filtro.</div></div>`;
     return;
   }
-  filtered.forEach(item => {
+  filtered.slice(0, 180).forEach(item => {
     const card = document.createElement("div");
     card.className = "dict-card";
-    const footerHtml = item.footerText
-      ? `<div class="dict-footer-variant">${item.footerText}</div>`
-      : "";
+    const badgesHtml = item.codes.length
+      ? item.codes.map(c => `<span class="dialect-tag dialect-${c}">${DIALECT_NAMES[c]}</span>`).join("")
+      : `<span class="dialect-tag dialect-COMUM">Uso geral</span>`;
     card.innerHTML = `
-      <div>
-        <span class="dict-letter-tag">${item.grupo}</span>
-        <div class="dict-word">${item.termo}</div>
-        <div class="dict-meaning">${item.significado}</div>
+      <div class="dict-card-top">
+        <div class="dict-term">${item.termo}</div>
+        <div class="dialect-badges">${badgesHtml}</div>
       </div>
-      ${footerHtml}
+      <div class="dict-meaning">${item.significado}</div>
+      ${item.footerText ? `<div class="dict-variant-footer">${item.footerText}</div>` : ""}
     `;
     grid.appendChild(card);
   });
 }
-function populateGlossaryCategories() {
+function buildGlossaryCategories() {
   const sel = document.getElementById("gloss-cat");
-  if (!sel) return;
   const cats = Array.from(new Set(GLOSSARIO_TEMATICO.map(x => x.cat)));
-  sel.innerHTML = '<option value="ALL">Todas as Categorias</option>';
   cats.forEach(c => {
     const opt = document.createElement("option");
     opt.value = c;
@@ -2616,209 +2622,430 @@ function populateGlossaryCategories() {
   });
 }
 function renderGlossario() {
-  const grid = document.getElementById("gloss-grid");
-  if (!grid) return;
   const q = (document.getElementById("gloss-search")?.value || "").toLowerCase().trim();
   const cat = document.getElementById("gloss-cat")?.value || "ALL";
+  const grid = document.getElementById("gloss-grid");
   const filtered = GLOSSARIO_TEMATICO.filter(item => {
-    const matchCat = (cat === "ALL") || (item.cat === cat);
-    const matchQ = !q || item.termo.toLowerCase().includes(q) || item.significado.toLowerCase().includes(q);
-    return matchCat && matchQ;
+    const matchesCat = (cat === "ALL") || (item.cat === cat);
+    const matchesQ = !q || item.termo.toLowerCase().includes(q) || item.significado.toLowerCase().includes(q);
+    return matchesCat && matchesQ;
   });
   grid.innerHTML = "";
   filtered.forEach(item => {
     const card = document.createElement("div");
     card.className = "dict-card";
     card.innerHTML = `
-      <div>
-        <span class="dict-letter-tag">${item.cat}</span>
-        <div class="dict-word">${item.termo}</div>
-        <div class="dict-meaning">${item.significado}</div>
+      <div class="dict-card-top">
+        <div class="dict-term">${item.termo}</div>
+        <span class="dialect-tag dialect-COMUM">${item.cat}</span>
       </div>
+      <div class="dict-meaning">${item.significado}</div>
     `;
     grid.appendChild(card);
   });
 }
 
-function getAllTrilhaQuestions() {
-  const all = [];
-  UNITS_DATA.forEach(u => {
-    u.phases.forEach(p => {
-      p.items.forEach(it => {
-        all.push({ ...it, unitTitle: u.title, phaseTitle: p.title });
-      });
-    });
-  });
-  return all;
+const TUPI_GUARANI_PHRASE_TEMPLATES = [
+  { type: "declarativa", nh: "Ko'ẽ porã, txerapy ha'e ___.", pt: "Bom dia, meu nome é ___.", pattern: "Saudação + apresentação pessoal", note: "Fórmula de abertura respeitosa usada ao iniciar uma conversa." },
+  { type: "declarativa", nh: "Txee aikwaa ___.", pt: "Eu conheço / sei ___.", pattern: "Pronome (Txee) + verbo (aikwaa) + complemento", note: "Expressa domínio ou familiaridade com um saber ou lugar." },
+  { type: "declarativa", nh: "Nhandé roiko ___ tekoápe.", pt: "Nós vivemos na aldeia ___.", pattern: "Pronome inclusivo + verbo existencial + locativo", note: "Situa a morada e o pertencimento comunitário." },
+  { type: "interrogativa", nh: "Marãe reiko?", pt: "Como você está?", pattern: "Interrogativo de estado + verbo ser/estar na 2ª pessoa", note: "Pergunta cotidiana de acolhimento." },
+  { type: "interrogativa", nh: "Mamo oho ___?", pt: "Para onde vai ___?", pattern: "Interrogativo direcional + verbo de movimento + sujeito", note: "Usada para perguntar o destino de alguém." },
+  { type: "exclamativa", nh: "Porã ete ___!", pt: "Muito bonito / excelente ___!", pattern: "Qualificador intensificado + núcleo nominal", note: "Demonstra apreço, beleza ou gratidão." },
+  { type: "imperativa", nh: "Eju ko'ápe, ___.", pt: "Venha aqui, ___.", pattern: "Imperativo de movimento + dêitico espacial", note: "Convite ou chamada direta para aproximação." },
+  { type: "concessiva", nh: "Oky ramo jepe, ___.", pt: "Mesmo que chova, ___.", pattern: "Oração concessiva com 'ramo jepe' + oração principal", note: "Indica persistência diante de condições climáticas ou adversas." }
+];
+let currentGeneratedPhrase = null;
+let selectedPhraseDraftWords = [];
+
+function normalizePhraseText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9'\s-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
+
+function getPhraseSearchCorpus() {
+  const templateEntries = TUPI_GUARANI_PHRASE_TEMPLATES.map(item => ({
+    kind: "Repertório gramatical",
+    type: item.type,
+    nh: item.nh,
+    pt: item.pt,
+    pattern: item.pattern,
+    note: item.note,
+    source: "Repertório TUPI-GUARANI-Guarani do aplicativo"
+  }));
+  const vocabEntries = VOCABULARIO_INDIGENA_ALFABETICO
+    .filter(item => item.termo.includes(" ") || item.significado.includes(" "))
+    .map(item => ({
+      kind: "Vocabulário / expressão",
+      type: "expressão",
+      nh: item.termo,
+      pt: item.significado,
+      pattern: "Expressão registrada no índice",
+      note: item.footerText || "Registro lexical do acervo.",
+      source: "Vocabulário Indígena (A–Y)"
+    }));
+  return [...templateEntries, ...vocabEntries];
+}
+
+function scorePhraseEntry(entry, queryNorm, queryTokens) {
+  const nhNorm = normalizePhraseText(entry.nh);
+  const ptNorm = normalizePhraseText(entry.pt);
+  const noteNorm = normalizePhraseText(entry.note);
+  const combined = `${ptNorm} ${nhNorm} ${noteNorm}`;
+  if (combined.includes(queryNorm)) return 100;
+  let score = 0;
+  queryTokens.forEach(token => {
+    if (token.length < 2) return;
+    if (ptNorm.includes(token)) score += 18;
+    if (nhNorm.includes(token)) score += 16;
+    if (noteNorm.includes(token)) score += 6;
+  });
+  return score;
+}
+
+function applyPhraseEntryToGenerator(entry) {
+  currentGeneratedPhrase = entry;
+  document.getElementById("phrase-result-text").textContent = entry.nh;
+  document.getElementById("phrase-result-translation").textContent = `Tradução: ${entry.pt}`;
+  document.getElementById("phrase-result-pattern").textContent = `Estrutura: ${entry.pattern} (${entry.kind})`;
+  document.getElementById("phrase-result-note").textContent = entry.note;
+  document.getElementById("phrase-result-source").textContent = `Fonte: ${entry.source}`;
+}
+
+function searchTupiGuaraniPhrase() {
+  const input = document.getElementById("phrase-search");
+  const resultsEl = document.getElementById("phrase-search-results");
+  const query = (input?.value || "").trim();
+  const queryNorm = normalizePhraseText(query);
+  if (!queryNorm) {
+    resultsEl.textContent = "Digite uma palavra ou ideia em português ou TUPI-GUARANI para pesquisar.";
+    return;
+  }
+  const queryTokens = queryNorm.split(" ");
+  const corpus = getPhraseSearchCorpus();
+  const ranked = corpus
+    .map(entry => ({ entry, score: scorePhraseEntry(entry, queryNorm, queryTokens) }))
+    .filter(item => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4);
+
+  resultsEl.innerHTML = "";
+  if (ranked.length === 0) {
+    resultsEl.textContent = "Não há frase exata nem correspondência próxima no repertório para essa busca. Tente termos como 'bom dia', 'aldeia', 'água' ou 'venha'.";
+    return;
+  }
+  const exactMatch = ranked.find(item => item.score === 100);
+  const intro = document.createElement("div");
+  intro.textContent = exactMatch
+    ? "Correspondência encontrada no repertório:"
+    : "Não há frase exatamente igual; veja sugestões parecidas do repertório e do vocabulário:";
+  resultsEl.appendChild(intro);
+
+  ranked.forEach(({ entry }) => {
+    const row = document.createElement("div");
+    row.className = "phrase-search-item";
+    const text = document.createElement("div");
+    text.innerHTML = `<strong>${escapeHtml(entry.nh)}</strong> — ${escapeHtml(entry.pt)} <span class="phrase-result-source">(${escapeHtml(entry.kind)})</span>`;
+    const useBtn = document.createElement("button");
+    useBtn.type = "button";
+    useBtn.className = "btn-secondary";
+    useBtn.textContent = "Usar";
+    useBtn.onclick = () => applyPhraseEntryToGenerator(entry);
+    row.appendChild(text);
+    row.appendChild(useBtn);
+    resultsEl.appendChild(row);
+  });
+}
+
+function generateTupiGuaraniPhrase() {
+  const selectedType = document.getElementById("phrase-type")?.value || "todas";
+  const pool = selectedType === "todas"
+    ? TUPI_GUARANI_PHRASE_TEMPLATES
+    : TUPI_GUARANI_PHRASE_TEMPLATES.filter(item => item.type === selectedType);
+  const list = pool.length ? pool : TUPI_GUARANI_PHRASE_TEMPLATES;
+  const chosen = list[Math.floor(Math.random() * list.length)];
+  applyPhraseEntryToGenerator({
+    kind: "Repertório gramatical",
+    type: chosen.type,
+    nh: chosen.nh,
+    pt: chosen.pt,
+    pattern: chosen.pattern,
+    note: chosen.note,
+    source: "Repertório TUPI-GUARANI-Guarani do aplicativo"
+  });
+}
+
+function copyTupiGuaraniPhrase() {
+  const text = currentGeneratedPhrase?.nh || document.getElementById("phrase-result-text")?.textContent || "";
+  if (!text || text.includes("Clique em")) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+  }
+}
+
+function suggestWordClass(entry) {
+  const pt = normalizePhraseText(entry.significado);
+  const nh = normalizePhraseText(entry.termo);
+  if (/\b(um|dois|tres|quatro|cinco|zero|cem|mil)\b/.test(pt)) return "Numerais";
+  if (/\b(eu|voce|voces|ele|ela|eles|nos|meu|minha|seu|sua|nosso|nossa|este|esta|esse|aquele|aquilo|quem|qual|o que)\b/.test(pt)) return "Pronomes";
+  if (/\b(hoje|ontem|amanha|agora|aqui|ali|longe|perto|depois|antes|sempre|nunca|nao|sim|tambem|muito|pouco|cedo|tarde)\b/.test(pt)) return "Advérbios";
+  if (/\b(bom|boa|bonito|bonita|grande|pequeno|pequena|novo|nova|velho|velha|quente|frio|forte|fraco|doce|amargo|azedo|preto|branco|azul|amarelo|sujo|limpo|pesado|leve|cheio|vazio)\b/.test(pt)) return "Adjetivos";
+  if (/(^|\s)(ir|vir|ver|ter|ser|estar|fazer|dar|comer|beber|dormir|andar|falar|cantar|dancar|plantar|cortar|lavar|limpar|pescar|ouvir|escutar|saber|querer|gostar|chegar|sair|voltar|levar|trazer|pegar|olhar|chamar|ajudar|cuidar|morrer|nascer|rir|chorar|brincar|estudar|aprender|contar|juntar|fechar|abrir|subir|descer|voar|morder|ferver|roncar|urinar)\b/.test(pt) || /^(a|re|o|dja|oro|pe|nha|mo|mbo)/.test(nh)) return "Verbos";
+  if (pt) return "Substantivos";
+  return "A classificar";
+}
+
+function getPhraseBankEntries() {
+  return VOCABULARIO_INDIGENA_ALFABETICO
+    .filter(item => !item.termo.includes(" / ") && item.termo.split(/\s+/).length <= 2)
+    .slice(0, 120)
+    .map((item, idx) => ({
+      id: `wb-${idx}`,
+      termo: item.termo,
+      significado: item.significado,
+      suggestedClass: suggestWordClass(item),
+      codes: item.codes
+    }));
+}
+
+function renderPhraseWordBank() {
+  const listEl = document.getElementById("phrase-bank-list");
+  const countEl = document.getElementById("phrase-bank-count");
+  if (!listEl || !countEl) return;
+  const q = normalizePhraseText(document.getElementById("phrase-bank-search")?.value || "");
+  const clsFilter = document.getElementById("phrase-bank-class")?.value || "TODAS";
+  const entries = getPhraseBankEntries().filter(item => {
+    const matchCls = clsFilter === "TODAS" || item.suggestedClass === clsFilter;
+    const matchQ = !q || normalizePhraseText(item.termo).includes(q) || normalizePhraseText(item.significado).includes(q);
+    return matchCls && matchQ;
+  });
+  countEl.textContent = `Mostrando ${entries.length} palavras do vocabulário existente (classificação sugerida para conferência).`;
+  listEl.innerHTML = "";
+  entries.slice(0, 48).forEach(item => {
+    const isSelected = selectedPhraseDraftWords.some(w => w.id === item.id);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "phrase-word-chip" + (isSelected ? " selected" : "");
+    btn.innerHTML = `<strong>${escapeHtml(item.termo)}</strong><span>${escapeHtml(item.significado)}</span><small>${escapeHtml(item.suggestedClass)} (sugestão)</small>`;
+    btn.onclick = () => togglePhraseDraftWord(item);
+    listEl.appendChild(btn);
+  });
+  renderPhraseDraft();
+}
+
+function togglePhraseDraftWord(item) {
+  const exists = selectedPhraseDraftWords.some(w => w.id === item.id);
+  if (exists) {
+    selectedPhraseDraftWords = selectedPhraseDraftWords.filter(w => w.id !== item.id);
+  } else {
+    selectedPhraseDraftWords.push(item);
+  }
+  renderPhraseWordBank();
+}
+
+function renderPhraseDraft() {
+  const draftEl = document.getElementById("phrase-draft");
+  const transEl = document.getElementById("phrase-draft-translation");
+  const guideEl = document.getElementById("phrase-draft-guidance");
+  const suggEl = document.getElementById("phrase-draft-suggestions");
+  if (!draftEl || !transEl || !guideEl || !suggEl) return;
+
+  if (!selectedPhraseDraftWords.length) {
+    draftEl.textContent = "Nenhuma palavra selecionada.";
+    transEl.textContent = "Tradução: aguardando seleção de palavras.";
+    guideEl.textContent = "Orientação linguística: selecione uma palavra para ver seu significado e a classe gramatical sugerida.";
+    suggEl.textContent = "";
+    return;
+  }
+
+  const combinedTerm = selectedPhraseDraftWords.map(w => w.termo).join(" ");
+  const glossParts = selectedPhraseDraftWords.map(w => `${w.termo} (${w.significado})`);
+  draftEl.textContent = combinedTerm;
+  transEl.textContent = `Tradução palavra por palavra: ${glossParts.join(" • ")}`;
+
+  const last = selectedPhraseDraftWords[selectedPhraseDraftWords.length - 1];
+  guideEl.textContent = `Última palavra: "${last.termo}" — significado: ${last.significado} — classe sugerida: ${last.suggestedClass} (aguarda validação).`;
+
+  const combinedNorm = normalizePhraseText(combinedTerm);
+  const corpus = getPhraseSearchCorpus();
+  const matches = corpus.filter(entry => {
+    const entryNorm = normalizePhraseText(entry.nh);
+    return entryNorm.includes(combinedNorm) || selectedPhraseDraftWords.every(w => entryNorm.includes(normalizePhraseText(w.termo)));
+  }).slice(0, 2);
+
+  if (matches.length) {
+    suggEl.innerHTML = `Frase confirmada correspondente no repertório: <strong>${escapeHtml(matches[0].nh)}</strong> — ${escapeHtml(matches[0].pt)}`;
+  } else {
+    suggEl.textContent = "Combinação ainda não confirmada como frase pronta no repertório (nenhuma conjugação nova foi gerada).";
+  }
+}
+
+function copyPhraseDraft() {
+  const text = selectedPhraseDraftWords.map(w => w.termo).join(" ");
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+  }
+}
+
+function clearPhraseDraft() {
+  selectedPhraseDraftWords = [];
+  renderPhraseWordBank();
+}
+
+function checkTupiGuaraniPhrase() {
+  const input = document.getElementById("phrase-check-input");
+  const result = document.getElementById("phrase-check-result");
+  const raw = (input?.value || "").trim();
+  if (!raw) {
+    result.textContent = "Digite uma frase para conferir.";
+    return;
+  }
+  const issues = [];
+  if (/\s{2,}/.test(raw)) issues.push("há espaços duplicados");
+  if (/[^\p{L}\p{N}\s'’ʼ´`^~çÇ.,!?;:-]/u.test(raw)) issues.push("há caracteres incomuns para revisão");
+  result.textContent = issues.length
+    ? `Pontos para revisar: ${issues.join("; ")}. (Conferência técnica apenas; não substitui falante ou especialista.)`
+    : "Sem problemas óbvios de espaço ou caractere. (Conferência técnica apenas; não substitui falante ou especialista.)";
+}
+
+function reportTupiGuaraniPhraseError() {
+  const desc = (document.getElementById("phrase-report-description")?.value || "").trim();
+  const phrase = currentGeneratedPhrase?.nh || document.getElementById("phrase-result-text")?.textContent || "(nenhuma)";
+  const translation = currentGeneratedPhrase?.pt || document.getElementById("phrase-result-translation")?.textContent || "(nenhuma)";
+  const subject = encodeURIComponent("Correção no Gerador de Frases TUPI-GUARANI");
+  const body = encodeURIComponent(
+    `Frase exibida: ${phrase}\nTradução: ${translation}\n\nDescrição do erro / correção sugerida:\n${desc || "(não informada)"}`
+  );
+  window.location.href = `mailto:projeto.karumbe.org@gmail.com?subject=${subject}&body=${body}`;
+}
+
 function renderWeaknessActivities() {
   const container = document.getElementById("weakness-practice-container");
   if (!container) return;
-  const allQ = getAllTrilhaQuestions();
-  const weakTerms = Object.entries(state.wordStats)
-    .filter(([_, st]) => (st.wrong || 0) > (st.right || 0) || (st.wrong || 0) >= 1)
+  const entries = Object.entries(state.wordStats || {});
+  const weakTerms = entries
+    .filter(([, st]) => (st.wrong || 0) > (st.right || 0))
     .sort((a, b) => (b[1].wrong - b[1].right) - (a[1].wrong - a[1].right))
+    .slice(0, 4)
     .map(([term]) => term);
-  let pool = [];
-  weakTerms.forEach(wt => {
-    const found = allQ.find(q => q.term === wt);
-    if (found) pool.push(found);
+  const allItems = [];
+  UNITS_DATA.forEach(u => u.phases.forEach(p => p.items.forEach(it => allItems.push(it))));
+  const chosen = [];
+  weakTerms.forEach(term => {
+    const found = allItems.find(it => it.term === term);
+    if (found && !chosen.includes(found)) chosen.push(found);
   });
-  if (pool.length < 3) {
-    const extras = shuffleArray(allQ.filter(q => !pool.some(p => p.term === q.term)));
-    pool = pool.concat(extras.slice(0, 3 - pool.length));
-  } else {
-    pool = pool.slice(0, 4);
+  while (chosen.length < 3 && allItems.length > 0) {
+    const rand = allItems[Math.floor(Math.random() * allItems.length)];
+    if (!chosen.includes(rand)) chosen.push(rand);
   }
   container.innerHTML = "";
-  pool.forEach((item, idx) => {
-    const isWeak = weakTerms.includes(item.term);
-    const opts = shuffleArray(item.opts);
+  chosen.forEach((item, idx) => {
     const card = document.createElement("div");
-    card.className = "practice-mini-card";
+    card.className = "inline-q-card";
+    const opts = shuffleArray(item.opts);
     card.innerHTML = `
-      <div class="practice-mini-tag">
-        <span>${isWeak ? "⚠️ Ponto a Reforçar" : "💡 Prática Guiada"}</span>
-        <span>+10 XP</span>
-      </div>
-      <div class="practice-mini-q">${item.q}</div>
-      <div class="mini-opts" id="mini-opts-${idx}"></div>
-      <div class="mini-feedback" id="mini-fb-${idx}"></div>
+      <div class="inline-q-title">Desafio ${idx + 1}: ${item.q}</div>
+      <div class="inline-opts" id="weak-opts-${idx}"></div>
+      <div class="inline-q-result" id="weak-res-${idx}"></div>
     `;
     container.appendChild(card);
-    const optsDiv = document.getElementById("mini-opts-" + idx);
-    opts.forEach(o => {
+    const optsBox = document.getElementById(`weak-opts-${idx}`);
+    opts.forEach(opt => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "mini-opt-btn";
-      b.textContent = o;
+      b.className = "inline-opt-btn";
+      b.textContent = opt;
       b.onclick = () => {
-        const fb = document.getElementById("mini-fb-" + idx);
-        optsDiv.querySelectorAll("button").forEach(btn => btn.disabled = true);
-        if (o === item.ans) {
-          b.style.borderColor = "var(--accent-lime)";
-          b.style.background = "rgba(88, 204, 2, 0.16)";
-          recordAnswer(item.term, true, 10);
-          fb.style.color = "var(--accent-lime)";
-          fb.textContent = "✅ Mandou bem! Dúvida superada (+10 XP).";
-          renderDashboard();
+        const res = document.getElementById(`weak-res-${idx}`);
+        const ok = opt === item.ans;
+        recordAnswer(item.term, ok, 10);
+        if (ok) {
+          b.classList.add("ok");
+          res.style.color = "var(--accent-lime)";
+          res.textContent = "✅ Correto! +10 XP adicionados.";
         } else {
-          b.style.borderColor = "var(--accent-coral)";
-          b.style.background = "rgba(255, 75, 75, 0.16)";
-          recordAnswer(item.term, false, 0);
-          fb.style.color = "var(--accent-coral)";
-          fb.textContent = "❌ Resposta correta: " + item.ans;
-          renderDashboard();
+          b.classList.add("err");
+          res.style.color = "#ff9a9a";
+          res.textContent = `❌ Resposta certa: ${item.ans}`;
         }
+        renderDashboardKPIsOnly();
       };
-      optsDiv.appendChild(b);
+      optsBox.appendChild(b);
     });
   });
 }
-function renderDashboard() {
-  updateHeaderStats();
+function renderDashboardKPIsOnly() {
   const totalPhases = getTotalPhasesCount();
-  const doneCount = state.completedPhases.length;
-  const pctPhases = totalPhases ? Math.round((doneCount / totalPhases) * 100) : 0;
-  const acc = state.totalAttempts ? Math.round((state.totalCorrect / state.totalAttempts) * 100) : 0;
-  const practicedWords = Object.keys(state.wordStats).length;
-  document.getElementById("kpi-phases").textContent = `${doneCount} / ${totalPhases}`;
+  const donePhases = state.completedPhases.length;
+  const pctPhases = Math.round((donePhases / totalPhases) * 100);
+  const acc = state.totalAttempts > 0 ? Math.round((state.totalCorrect / state.totalAttempts) * 100) : 0;
+  const wordsCount = Object.keys(state.wordStats || {}).length;
+  document.getElementById("kpi-phases").textContent = `${donePhases} / ${totalPhases}`;
   document.getElementById("kpi-phases-pct").textContent = `${pctPhases}% da trilha`;
   document.getElementById("kpi-accuracy").textContent = `${acc}%`;
   document.getElementById("kpi-attempts").textContent = `${state.totalAttempts} atividades feitas`;
-  document.getElementById("kpi-words").textContent = practicedWords;
+  document.getElementById("kpi-words").textContent = wordsCount;
   document.getElementById("kpi-xp").textContent = `${state.xp} XP`;
-  document.getElementById("kpi-streak").textContent = `${state.streak} ${state.streak === 1 ? "dia seguido" : "dias seguidos"}`;
+  document.getElementById("kpi-streak").textContent = `${state.streak} dias seguidos`;
+}
+function renderDashboard() {
+  renderDashboardKPIsOnly();
   renderWeaknessActivities();
-  const barsEl = document.getElementById("units-progress-bars");
-  barsEl.innerHTML = "";
+  const barsBox = document.getElementById("units-progress-bars");
+  barsBox.innerHTML = "";
   UNITS_DATA.forEach(u => {
-    const doneU = u.phases.filter(p => state.completedPhases.includes(p.id)).length;
-    const pctU = Math.round((doneU / u.phases.length) * 100);
+    const done = u.phases.filter(p => state.completedPhases.includes(p.id)).length;
+    const pct = Math.round((done / u.phases.length) * 100);
     const row = document.createElement("div");
-    row.className = "bar-row";
+    row.className = "unit-bar-row";
     row.innerHTML = `
-      <div class="bar-label-row">
-        <span>${u.title}</span>
-        <span>${doneU}/${u.phases.length} (${pctU}%)</span>
-      </div>
-      <div class="bar-bg"><div class="bar-fill" style="width:${pctU}%;"></div></div>
+      <div class="unit-bar-top"><span>${u.title}</span><span>${done}/${u.phases.length} (${pct}%)</span></div>
+      <div class="unit-bar-track"><div class="unit-bar-fill" style="width:${pct}%;"></div></div>
     `;
-    barsEl.appendChild(row);
+    barsBox.appendChild(row);
   });
-  const strEl = document.getElementById("strengths-and-learned");
-  const mastered = Object.entries(state.wordStats)
-    .filter(([_, st]) => (st.right || 0) > 0 && (st.right || 0) >= (st.wrong || 0))
-    .map(([term]) => term);
-  const completedLessonsByUnit = UNITS_DATA.map(u => ({
-    unitTitle: u.title,
-    donePhases: u.phases.filter(p => state.completedPhases.includes(p.id)),
-    totalPhases: u.phases.length
-  })).filter(entry => entry.donePhases.length > 0);
-  const masteredHtml = mastered.length
-    ? `<div class="mastered-chips">${mastered.slice(0, 24).map(w => `<span class="mastered-chip">✓ ${w}</span>`).join("")}</div>`
-    : `<p class="empty-progress-note">Complete atividades na Trilha ou nos desafios para registrar seu vocabulário dominado.</p>`;
-  const lessonsHtml = completedLessonsByUnit.length
-    ? `<div class="unit-lessons-list">${completedLessonsByUnit.map(entry => `
-        <details class="unit-lesson-group" open>
-          <summary class="unit-lesson-header">
-            <span>${entry.unitTitle}</span>
-            <span class="unit-lesson-count">${entry.donePhases.length} de ${entry.totalPhases} ${entry.donePhases.length === 1 ? "aula concluída" : "aulas concluídas"}</span>
-          </summary>
-          <div class="lesson-chip-list">
-            ${entry.donePhases.map(phase => `<span class="lesson-done-pill">✓ Fase ${phase.id}: ${phase.title}</span>`).join("")}
-          </div>
-        </details>
-      `).join("")}</div>`
-    : `<p class="empty-progress-note">Nenhuma aula concluída ainda. Conclua uma fase com 60% ou mais de acerto para vê-la listada aqui.</p>`;
-  strEl.innerHTML = `
-    <div class="progress-subblock">
-      <div class="progress-subblock-head">
-        <span class="progress-subblock-title">Vocabulário Dominado (${mastered.length})</span>
-      </div>
-      ${masteredHtml}
-    </div>
-    <div class="progress-subblock">
-      <div class="progress-subblock-head">
-        <span class="progress-subblock-title">Aulas Concluídas por Unidade (${doneCount} de ${totalPhases})</span>
-      </div>
-      ${lessonsHtml}
-    </div>
-  `;
-  const histBody = document.getElementById("daily-history-body");
-  const dates = Object.keys(state.dailyHistory).sort().reverse();
-  histBody.innerHTML = "";
+  const strongTerms = Object.entries(state.wordStats || {})
+    .filter(([, st]) => (st.right || 0) >= 2 && (st.right || 0) >= (st.wrong || 0))
+    .map(([t]) => t);
+  const strengthsBox = document.getElementById("strengths-and-learned");
+  strengthsBox.innerHTML = strongTerms.length
+    ? `<p style="color:var(--text-muted);font-size:0.9rem;">Palavras com ótimo domínio: <strong style="color:var(--accent-lime);">${strongTerms.slice(0, 12).join(", ")}</strong>.</p>`
+    : `<p style="color:var(--text-muted);font-size:0.9rem;">Complete fases na Trilha e resolva os desafios acima para destacar suas conquistas aqui.</p>`;
+  const tbody = document.getElementById("daily-history-body");
+  tbody.innerHTML = "";
+  const dates = Object.keys(state.dailyHistory || {}).sort().reverse();
   if (dates.length === 0) {
-    histBody.innerHTML = '<tr><td colspan="5" style="color:var(--text-muted);">Nenhum registro ainda. Inicie uma fase na Trilha!</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">Nenhum registro diário ainda.</td></tr>`;
   } else {
     dates.forEach(d => {
       const h = state.dailyHistory[d];
-      const p = h.attempts ? Math.round((h.correct / h.attempts) * 100) : 0;
+      const pct = h.attempts > 0 ? Math.round((h.correct / h.attempts) * 100) : 0;
       const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td><strong>${d}</strong></td>
-        <td>${h.attempts}</td>
-        <td>${h.correct}</td>
-        <td>${p}%</td>
-        <td style="color:var(--accent-gold);font-weight:800;">+${h.xp} XP</td>
-      `;
-      histBody.appendChild(tr);
+      tr.innerHTML = `<td>${d}</td><td>${h.attempts}</td><td>${h.correct}</td><td>${pct}%</td><td>+${h.xp} XP</td>`;
+      tbody.appendChild(tr);
     });
   }
 }
 function exportBackup() {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
-  const dl = document.createElement("a");
-  dl.setAttribute("href", dataStr);
-  dl.setAttribute("download", "progresso_nhande_aywu_pora_" + getTodayStr() + ".json");
-  document.body.appendChild(dl);
-  dl.click();
-  dl.remove();
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `nhande-aywu-pora-backup-${getTodayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 function importBackup() {
   const input = document.createElement("input");
   input.type = "file";
-  input.accept = ".json,application/json";
+  input.accept = "application/json";
   input.onchange = e => {
     const file = e.target.files[0];
     if (!file) return;
@@ -2826,462 +3053,28 @@ function importBackup() {
     reader.onload = ev => {
       try {
         const parsed = JSON.parse(ev.target.result);
-        if (parsed && typeof parsed === "object") {
-          state = {
-            xp: parsed.xp || 0,
-            streak: parsed.streak || 0,
-            lastActiveDate: parsed.lastActiveDate || null,
-            completedPhases: Array.isArray(parsed.completedPhases) ? parsed.completedPhases : [],
-            wordStats: parsed.wordStats || {},
-            dailyHistory: parsed.dailyHistory || {},
-            totalAttempts: parsed.totalAttempts || 0,
-            totalCorrect: parsed.totalCorrect || 0
-          };
-          saveProgress();
-          updateHeaderStats();
-          renderUnits();
-          renderDashboard();
-          alert("Progresso restaurado com sucesso!");
-        }
+        state = { ...state, ...parsed };
+        saveProgress();
+        updateHeaderStats();
+        renderUnits();
+        renderDashboard();
+        alert("Backup restaurado com sucesso!");
       } catch (err) {
-        alert("Arquivo JSON inválido.");
+        alert("Arquivo de backup inválido.");
       }
     };
     reader.readAsText(file);
   };
   input.click();
 }
-function initApp() {
-  updateHeaderStats();
-  renderUnits();
-  renderAlphabetBar();
-  populateGlossaryCategories();
-  renderVocabularioIndigena();
-  renderGlossario();
-  renderVerbList();
-  renderConjugationDetail();
-  renderDashboard();
-}
-document.addEventListener("DOMContentLoaded", initApp);
-</script>
-<script>
-const TUPI_GUARANI_PHRASE_EXAMPLES = [
-  {
-    type: "declarativa",
-    nhandewa: "Txee aiywú TUPI-GUARANI.",
-    portugues: "Eu falo TUPI-GUARANI.",
-    pattern: "Sujeito + verbo conjugado na 1ª pessoa do singular.",
-    note: "A marca a- indica a ação realizada por txee ('eu').",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "declarativa",
-    nhandewa: "Mitangwe onhanhembo'e tekoá py.",
-    portugues: "As crianças estudam na aldeia.",
-    pattern: "Sujeito + verbo + complemento locativo com pós-posição.",
-    note: "A pós-posição py indica o espaço onde a ação ocorre.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "declarativa",
-    nhandewa: "Kwaray õẽma.",
-    portugues: "O sol já nasceu / já saiu.",
-    pattern: "Sujeito + verbo com marca de ação concluída.",
-    note: "O sufixo -ma indica que o estado ou ação já se realizou.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "interrogativa",
-    nhandewa: "Marãe reiko?",
-    portugues: "Como você está?",
-    pattern: "Expressão interrogativa de estado + verbo na 2ª pessoa.",
-    note: "Saudação e pergunta frequente para saber como a pessoa está.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "interrogativa",
-    nhandewa: "Mankoty pa reho?",
-    portugues: "Para onde você vai?",
-    pattern: "Interrogativo direcional + partícula interrogativa + verbo.",
-    note: "Mankoty aponta direção ou destino do deslocamento.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "interrogativa",
-    nhandewa: "Mba'e rã pa rejapo?",
-    portugues: "Por que você faz isso / para que serve?",
-    pattern: "Expressão interrogativa de finalidade/causa + partícula + verbo.",
-    note: "Emprega-se para indagar motivo ou finalidade de uma ação.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "exclamativa",
-    nhandewa: "Porã ete!",
-    portugues: "Muito bom! / Que bonito! / Obrigado!",
-    pattern: "Adjetivo/advérbio avaliativo + intensificador.",
-    note: "Ete intensifica a qualidade expressa por porã.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "exclamativa",
-    nhandewa: "Awé porã!",
-    portugues: "Que bom!",
-    pattern: "Exclamação avaliativa positiva.",
-    note: "Expressa contentamento diante de algo favorável.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "imperativa",
-    nhandewa: "Edju apy.",
-    portugues: "Venha aqui.",
-    pattern: "Verbo no imperativo + dêitico/advérbio de lugar.",
-    note: "Convida ou orienta o interlocutor a aproximar-se de onde se fala.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "imperativa",
-    nhandewa: "Ehendu porã.",
-    portugues: "Escute bem.",
-    pattern: "Verbo no imperativo + modificador de modo.",
-    note: "Pede atenção na escuta de uma fala, conselho ou canto.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "concessiva",
-    nhandewa: "Oky ramo jepe, rogwata tekoá rupi.",
-    portugues: "Mesmo que chova, caminhamos pela aldeia.",
-    pattern: "Oração concessiva + oração principal com percurso.",
-    note: "Construções concessivas indicam que a ação principal ocorre apesar da condição.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  },
-  {
-    type: "concessiva",
-    nhandewa: "Ikane'õ ramo jepe, omba'apo.",
-    portugues: "Mesmo cansado, trabalha.",
-    pattern: "Expressão de estado com marca concessiva + verbo principal.",
-    note: "Mostra persistência na realização da atividade.",
-    source: "Repertório gramatical TUPI-GUARANI-Guarani"
-  }
-];
-let lastGeneratedTupiGuaraniPhrase = null;
-function normalizePhraseText(str) {
-  return String(str || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9'’\s-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-function scorePhraseMatch(queryNorm, candidateNorm) {
-  if (!queryNorm || !candidateNorm) return 0;
-  if (candidateNorm === queryNorm) return 1000;
-  if (candidateNorm.includes(queryNorm)) return 500 + queryNorm.length;
-  const qWords = queryNorm.split(" ").filter(w => w.length > 1);
-  if (!qWords.length) return 0;
-  let score = 0;
-  qWords.forEach(w => {
-    if (candidateNorm.includes(w)) score += 40 + w.length * 3;
-  });
-  return score;
-}
-function escapePhraseHtml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-function displayGeneratedTupiGuaraniPhrase(item, prefixMsg) {
-  lastGeneratedTupiGuaraniPhrase = item;
-  const resEl = document.getElementById("phrase-result-text");
-  const trEl = document.getElementById("phrase-result-translation");
-  const patEl = document.getElementById("phrase-result-pattern");
-  const noteEl = document.getElementById("phrase-result-note");
-  const srcEl = document.getElementById("phrase-result-source");
-  if (resEl) resEl.textContent = item.nhandewa;
-  if (trEl) trEl.textContent = (prefixMsg ? prefixMsg + " — " : "") + "Tradução: " + item.portugues;
-  if (patEl) patEl.textContent = "Estrutura: " + item.pattern;
-  if (noteEl) noteEl.textContent = "Observação: " + item.note;
-  if (srcEl) srcEl.textContent = "Fonte: " + item.source + " • Tipo: " + item.type;
-}
-function generateTupiGuaraniPhrase() {
-  const sel = document.getElementById("phrase-type");
-  const typeVal = sel ? sel.value : "todas";
-  const pool = (typeVal && typeVal !== "todas")
-    ? TUPI_GUARANI_PHRASE_EXAMPLES.filter(p => p.type === typeVal)
-    : TUPI_GUARANI_PHRASE_EXAMPLES;
-  const list = pool.length ? pool : TUPI_GUARANI_PHRASE_EXAMPLES;
-  let candidate = list[Math.floor(Math.random() * list.length)];
-  if (list.length > 1 && lastGeneratedTupiGuaraniPhrase && candidate.nhandewa === lastGeneratedTupiGuaraniPhrase.nhandewa) {
-    candidate = list[(list.indexOf(candidate) + 1) % list.length];
-  }
-  displayGeneratedTupiGuaraniPhrase(candidate, "");
-}
-function searchTupiGuaraniPhrase() {
-  const input = document.getElementById("phrase-search");
-  const out = document.getElementById("phrase-search-results");
-  if (!input || !out) return;
-  const rawQ = input.value.trim();
-  const qNorm = normalizePhraseText(rawQ);
-  if (!qNorm) {
-    out.innerHTML = "Digite uma palavra ou ideia em português ou TUPI-GUARANI para pesquisar.";
-    return;
-  }
-  const scoredPhrases = TUPI_GUARANI_PHRASE_EXAMPLES
-    .map(p => ({
-      item: p,
-      score: Math.max(
-        scorePhraseMatch(qNorm, normalizePhraseText(p.portugues)),
-        scorePhraseMatch(qNorm, normalizePhraseText(p.nhandewa))
-      )
-    }))
-    .filter(x => x.score > 0)
-    .sort((a, b) => b.score - a.score);
-  const vocabSource = (typeof VOCABULARIO_INDIGENA_ALFABETICO !== "undefined") ? VOCABULARIO_INDIGENA_ALFABETICO : [];
-  const scoredWords = vocabSource
-    .map(w => ({
-      item: w,
-      score: Math.max(
-        scorePhraseMatch(qNorm, normalizePhraseText(w.significado)),
-        scorePhraseMatch(qNorm, normalizePhraseText(w.termo))
-      )
-    }))
-    .filter(x => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
-  if (scoredPhrases.length > 0) {
-    const best = scoredPhrases[0].item;
-    const isExact = normalizePhraseText(best.portugues) === qNorm || normalizePhraseText(best.nhandewa) === qNorm;
-    displayGeneratedTupiGuaraniPhrase(best, isExact ? "Correspondência exata" : "Sugestão encontrada");
-  }
-  let html = "";
-  if (scoredPhrases.length > 0) {
-    html += "<div><strong>Frases parecidas no repertório:</strong></div>";
-    scoredPhrases.slice(0, 4).forEach((sp, idx) => {
-      html += `<div class="phrase-example-card">
-        <strong>${escapePhraseHtml(sp.item.nhandewa)}</strong>
-        <small>${escapePhraseHtml(sp.item.portugues)} (${escapePhraseHtml(sp.item.type)})</small>
-        <div><button type="button" class="btn-secondary" onclick="selectPhraseFromSearch(${idx})">Usar esta frase</button></div>
-      </div>`;
-    });
-    window.__lastSearchedPhrases = scoredPhrases.slice(0, 4).map(x => x.item);
-  }
-  if (scoredWords.length > 0) {
-    html += "<div style='margin-top:8px;'><strong>Palavras relacionadas no vocabulário:</strong></div>";
-    scoredWords.forEach(sw => {
-      const firstTerm = sw.item.termo.split("/")[0].trim();
-      html += `<div class="phrase-example-card">
-        <strong>${escapePhraseHtml(sw.item.termo)}</strong>
-        <small>${escapePhraseHtml(sw.item.significado)}</small>
-        <div><button type="button" class="btn-secondary" onclick="addWordToPhraseDraft(${JSON.stringify(firstTerm)}, ${JSON.stringify(sw.item.significado)})">+ Adicionar ao rascunho</button></div>
-      </div>`;
-    });
-  }
-  if (!html) {
-    html = "Não foi encontrada correspondência direta para “" + escapePhraseHtml(rawQ) + "”. Tente termos como <em>bom dia</em>, <em>vem aqui</em>, <em>falar</em>, <em>aldeia</em> ou <em>escutar</em>.";
-  }
-  out.innerHTML = html;
-}
-function selectPhraseFromSearch(idx) {
-  const list = window.__lastSearchedPhrases || [];
-  if (list[idx]) {
-    displayGeneratedTupiGuaraniPhrase(list[idx], "Selecionada da busca");
-  }
-}
-function copyTupiGuaraniPhrase() {
-  const resEl = document.getElementById("phrase-result-text");
-  const txt = resEl ? resEl.textContent.trim() : "";
-  if (!txt || txt.startsWith("Clique em")) return;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).catch(() => {});
-  }
-}
-function suggestWordClass(significado) {
-  const s = normalizePhraseText(significado);
-  if (!s) return "A classificar";
-  if (/^(um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|cem|mil)\b/.test(s) || /\bnumero\b/.test(s)) {
-    return "Numerais";
-  }
-  if (/^(eu|voce|voces|ele|ela|eles|elas|nos|meu|minha|seu|sua|nosso|nossa|este|esta|esse|essa|aquele|aquela|quem|o que|qual)\b/.test(s)) {
-    return "Pronomes";
-  }
-  if (/^(hoje|ontem|amanha|agora|aqui|ali|la|longe|perto|sempre|nunca|depois|antes|bem|mal|muito|pouco|devagar|depressa)\b/.test(s)) {
-    return "Advérbios";
-  }
-  const firstWord = s.split(/\s+/)[0];
-  if (/(ar|er|ir|or)$/.test(firstWord) && !/^(mar|flor|cor|dor|ar|colher|mulher)$/.test(firstWord)) {
-    return "Verbos";
-  }
-  if (/^(bom|boa|bonito|bonita|feio|feia|grande|pequeno|pequena|novo|nova|velho|velha|quente|frio|fria|doce|amargo|azedo|forte|fraco|alto|alta|baixo|baixa|branco|preto|azul|amarelo|vermelho|verde|sujo|limpo|pesado|leve|feliz|triste|bravo)\b/.test(s)) {
-    return "Adjetivos";
-  }
-  if (/^(casa|aldeia|agua|fogo|terra|sol|lua|estrela|rio|mar|mata|floresta|arvore|flor|fruta|pedra|areia|vento|chuva|animal|passaro|peixe|cobra|onca|cachorro|gato|cavalo|galinha|milho|mandioca|banana|laranja|mel|comida|carne|pai|mae|avo|irmao|irma|filho|filha|crianca|homem|mulher|amigo|cabeca|olho|boca|mao|pe|nome|cesta|canoa|faca|panela|rede|roupa|trabalho|canto|danca|lingua|fala)\b/.test(s)) {
-    return "Substantivos";
-  }
-  return "A classificar";
-}
-let phraseDraftItems = [];
-function getPhraseBankEntries() {
-  if (typeof VOCABULARIO_INDIGENA_ALFABETICO === "undefined") return [];
-  return VOCABULARIO_INDIGENA_ALFABETICO.map(item => {
-    const primaryWord = item.termo.split("/")[0].trim();
-    return {
-      word: primaryWord,
-      fullTerm: item.termo,
-      meaning: item.significado,
-      wordClass: suggestWordClass(item.significado)
-    };
-  });
-}
-function renderPhraseWordBank() {
-  const listEl = document.getElementById("phrase-bank-list");
-  const countEl = document.getElementById("phrase-bank-count");
-  if (!listEl) return;
-  const qNorm = normalizePhraseText(document.getElementById("phrase-bank-search")?.value || "");
-  const clsVal = document.getElementById("phrase-bank-class")?.value || "TODAS";
-  const entries = getPhraseBankEntries().filter(e => {
-    const matchCls = (clsVal === "TODAS") || (e.wordClass === clsVal);
-    const matchQ = !qNorm ||
-      normalizePhraseText(e.word).includes(qNorm) ||
-      normalizePhraseText(e.fullTerm).includes(qNorm) ||
-      normalizePhraseText(e.meaning).includes(qNorm);
-    return matchCls && matchQ;
-  });
-  if (countEl) {
-    countEl.textContent = `Exibindo ${entries.length} palavras (clique para adicionar ao rascunho)`;
-  }
-  const limited = entries.slice(0, 120);
-  listEl.innerHTML = "";
-  if (limited.length === 0) {
-    listEl.innerHTML = "<div class='phrase-generator-detail'>Nenhuma palavra encontrada com esse filtro.</div>";
-    return;
-  }
-  limited.forEach(e => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "phrase-word";
-    btn.onclick = () => addWordToPhraseDraft(e.word, e.meaning, e.wordClass);
-    btn.innerHTML = `<strong>${escapePhraseHtml(e.word)}</strong><small>${escapePhraseHtml(e.meaning)}</small><small>Classe sugerida: ${escapePhraseHtml(e.wordClass)}</small>`;
-    listEl.appendChild(btn);
-  });
-}
-function addWordToPhraseDraft(word, meaning, wordClass) {
-  const cls = wordClass || suggestWordClass(meaning || "");
-  phraseDraftItems.push({ word: String(word).trim(), meaning: String(meaning || "").trim(), wordClass: cls });
-  renderPhraseDraft();
-}
-function renderPhraseDraft() {
-  const draftEl = document.getElementById("phrase-draft");
-  const trEl = document.getElementById("phrase-draft-translation");
-  const guideEl = document.getElementById("phrase-draft-guidance");
-  const sugEl = document.getElementById("phrase-draft-suggestions");
-  if (!draftEl) return;
-  if (!phraseDraftItems.length) {
-    draftEl.textContent = "Nenhuma palavra selecionada.";
-    if (trEl) trEl.textContent = "Tradução: aguardando seleção de palavras.";
-    if (guideEl) guideEl.textContent = "Orientação linguística: selecione uma palavra para ver seu significado e a classe gramatical sugerida.";
-    if (sugEl) sugEl.innerHTML = "";
-    return;
-  }
-  const combinedWords = phraseDraftItems.map(x => x.word).join(" ");
-  const literalParts = phraseDraftItems.map(x => `${x.word} (${x.meaning || "?"})`);
-  draftEl.textContent = combinedWords;
-  if (trEl) trEl.textContent = "Tradução palavra por palavra (sem conjugação automática): " + literalParts.join(" + ");
-  const last = phraseDraftItems[phraseDraftItems.length - 1];
-  if (guideEl) {
-    guideEl.innerHTML = `<strong>${escapePhraseHtml(last.word)}</strong>: ${escapePhraseHtml(last.meaning)} • <em>Classe sugerida: ${escapePhraseHtml(last.wordClass)}</em>. Lembrete: a combinação livre só vira frase confirmada se corresponder a um exemplo registrado no repertório.`;
-  }
-  const draftNorm = normalizePhraseText(combinedWords);
-  const matchingExamples = TUPI_GUARANI_PHRASE_EXAMPLES.filter(ex => {
-    const exNorm = normalizePhraseText(ex.nhandewa);
-    return phraseDraftItems.some(it => exNorm.includes(normalizePhraseText(it.word))) || exNorm.includes(draftNorm);
-  }).slice(0, 3);
-  if (sugEl) {
-    if (matchingExamples.length > 0) {
-      sugEl.innerHTML = "<strong>Exemplos confirmados relacionados no repertório:</strong><div class='phrase-suggestion-list'>" +
-        matchingExamples.map((ex, i) => `<button type="button" class="phrase-suggestion" onclick="applyDraftSuggestion(${i})"><strong>${escapePhraseHtml(ex.nhandewa)}</strong><small>${escapePhraseHtml(ex.portugues)}</small></button>`).join("") +
-        "</div>";
-      window.__draftMatchingExamples = matchingExamples;
-    } else {
-      sugEl.innerHTML = "";
-    }
-  }
-}
-function applyDraftSuggestion(i) {
-  const list = window.__draftMatchingExamples || [];
-  if (list[i]) {
-    displayGeneratedTupiGuaraniPhrase(list[i], "Exemplo confirmado do repertório");
-  }
-}
-function copyPhraseDraft() {
-  const draftEl = document.getElementById("phrase-draft");
-  const txt = draftEl ? draftEl.textContent.trim() : "";
-  if (!txt || txt === "Nenhuma palavra selecionada.") return;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).catch(() => {});
-  }
-}
-function clearPhraseDraft() {
-  phraseDraftItems = [];
-  renderPhraseDraft();
-}
-function checkTupiGuaraniPhrase() {
-  const ta = document.getElementById("phrase-check-input");
-  const res = document.getElementById("phrase-check-result");
-  if (!ta || !res) return;
-  const raw = ta.value;
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    res.innerHTML = "Digite alguma frase em TUPI-GUARANI para realizar a conferência técnica.";
-    return;
-  }
-  const issues = [];
-  if (/\s{2,}/.test(trimmed)) {
-    issues.push("Há dois ou mais espaços consecutivos entre palavras.");
-  }
-  if (/[\uFFFD]/.test(trimmed)) {
-    issues.push("Há caractere inválido/corrompido () no texto.");
-  }
-  const words = trimmed.split(/\s+/);
-  const exactMatch = TUPI_GUARANI_PHRASE_EXAMPLES.find(p => normalizePhraseText(p.nhandewa) === normalizePhraseText(trimmed));
-  let statusHtml = "";
-  if (issues.length === 0) {
-    statusHtml = `<div>✅ <strong>Conferência técnica concluída:</strong> ${words.length} ${words.length === 1 ? "palavra" : "palavras"} sem problemas óbvios de espaço ou codificação.</div>`;
-  } else {
-    statusHtml = `<div>⚠️ <strong>Pontos observados:</strong> ${issues.map(escapePhraseHtml).join(" ")}</div>`;
-  }
-  if (exactMatch) {
-    statusHtml += `<div style="margin-top:6px;">📖 <strong>Frase reconhecida no repertório:</strong> “${escapePhraseHtml(exactMatch.nhandewa)}” — <em>${escapePhraseHtml(exactMatch.portugues)}</em>.</div>`;
-  } else {
-    statusHtml += `<div style="margin-top:6px;">ℹ️ Esta ferramenta verifica apenas formatação técnica; valide o sentido e a escrita com um falante ou especialista TUPI-GUARANI.</div>`;
-  }
-  res.innerHTML = statusHtml;
-}
-function reportTupiGuaraniPhraseError() {
-  const descEl = document.getElementById("phrase-report-description");
-  const desc = descEl ? descEl.value.trim() : "";
-  const currentPhrase = lastGeneratedTupiGuaraniPhrase ? lastGeneratedTupiGuaraniPhrase.nhandewa : (document.getElementById("phrase-result-text")?.textContent.trim() || "");
-  const currentTranslation = lastGeneratedTupiGuaraniPhrase ? lastGeneratedTupiGuaraniPhrase.portugues : (document.getElementById("phrase-result-translation")?.textContent.trim() || "");
-  const subject = encodeURIComponent("Correção — Gerador de Frases TUPI-GUARANI");
-  const bodyLines = [
-    "Olá equipe do Projeto Karumbé,",
-    "",
-    "Encontrei uma informação para revisar no Gerador de Frases TUPI-GUARANI:",
-    currentPhrase ? "Frase exibida: " + currentPhrase : "",
-    currentTranslation ? "Tradução exibida: " + currentTranslation : "",
-    "",
-    "Descrição / Correção sugerida:",
-    desc || "(Não preenchida)"
-  ].filter(line => line !== null);
-  const mailtoUrl = "mailto:projeto.karumbe.org@gmail.com?subject=" + subject + "&body=" + encodeURIComponent(bodyLines.join("\n"));
-  window.location.href = mailtoUrl;
-}
+updateHeaderStats();
+renderUnits();
+buildAlphabetBar();
+buildGlossaryCategories();
+renderVerbList();
+renderConjugationDetail();
+generateTupiGuaraniPhrase();
+renderPhraseWordBank();
 </script>
 </body>
 </html>
-<footer class="rodape-app">
- 
-  <p class="rodape-linha2">@Desenvolvedor jederson Mendes. Todos os direitos reservados 2026...!</p>
-</footer>
-
