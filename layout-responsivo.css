@@ -1,0 +1,180 @@
+/* Nhande Aywu Porã — camada de organização responsiva
+   Este arquivo altera somente apresentação e disposição dos elementos.
+   Mantenha-o depois de style.css no HTML. */
+
+/* Base ampla: computador e telas grandes */
+@media (min-width: 761px) {
+  body { padding-bottom: 32px; }
+  header { padding: 14px 24px 16px; }
+  .header-inner { max-width: 1360px; }
+  .nav-tabs {
+    max-width: 1360px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .nav-btn { min-width: 0; min-height: 52px; justify-content: center; }
+  main { max-width: 1360px; padding: 0 24px; margin: 24px auto 40px; }
+  .phases-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .oral-nasal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .conjugator-layout { grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.65fr); align-items: start; }
+  .verb-selector-panel { position: sticky; top: 180px; }
+  .dict-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .phrase-generator-layout { grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.5fr); align-items: stretch; }
+  .phrase-bank-filters { grid-template-columns: minmax(0, 1fr) 260px; }
+  .phrase-bank-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .inline-practice-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .lesson-box { max-height: calc(100dvh - 48px); overflow-y: auto; }
+}
+
+/* Tablets e celulares */
+@media (max-width: 760px) {
+  html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
+  body { font-size: 15px; line-height: 1.55; padding-bottom: 20px; }
+  header {
+    position: sticky; top: 0; z-index: 100;
+    padding: 9px 10px 10px;
+    backdrop-filter: blur(14px);
+  }
+  .header-inner {
+    width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+    align-items: center;
+  }
+  .brand { min-width: 0; gap: 9px; }
+  .turtle-badge {
+    width: 46px; height: 46px; min-width: 46px; min-height: 46px;
+    max-width: 46px; max-height: 46px; border-radius: 12px;
+  }
+  .turtle-badge img.logo-karumbe { border-radius: 9px; }
+  .brand-text { min-width: 0; }
+  .brand-text h1 { font-size: 1.03rem; line-height: 1.2; }
+  .brand-text p { font-size: 0.68rem; line-height: 1.25; }
+  .stats-pill-bar {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px; width: 100%;
+  }
+  .stat-pill {
+    min-width: 0; justify-content: center; padding: 5px 4px;
+    font-size: 0.7rem; gap: 3px; white-space: nowrap;
+  }
+  .nav-tabs {
+    display: flex; flex-wrap: nowrap; align-items: stretch; gap: 7px;
+    width: 100%; max-width: 100%; margin: 9px 0 0;
+    padding: 0 0 4px; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .nav-btn {
+    flex: 0 0 auto; width: auto; min-width: 112px; max-width: 165px;
+    min-height: 43px; padding: 8px 11px; border-radius: 11px;
+    font-size: 0.78rem; line-height: 1.2; white-space: normal;
+    scroll-snap-align: start; gap: 4px;
+  }
+  .nav-btn:first-child { min-width: 120px; }
+  .nav-badge-new { font-size: 0.58rem; padding: 2px 5px; }
+  main { width: 100%; max-width: 100%; margin: 13px auto 24px; padding: 0 10px; }
+  .view-section { min-width: 0; }
+  .section-hero { padding: 15px; border-radius: 15px; margin-bottom: 13px; }
+  .section-hero h2 { font-size: 1.08rem; line-height: 1.35; gap: 6px; }
+  .section-hero p { font-size: 0.84rem; }
+  .hero-subtitle-tag { font-size: 0.68rem; padding: 3px 8px; }
+  .difficulty-legend { gap: 7px 11px; padding: 10px; font-size: 0.73rem; }
+  .unit-card { padding: 14px; margin-bottom: 14px; border-radius: 14px; }
+  .unit-header { align-items: flex-start; gap: 7px; margin-bottom: 12px; }
+  .unit-title { font-size: 1rem; }
+  .unit-desc { font-size: 0.78rem; }
+  .unit-badge { font-size: 0.68rem; padding: 4px 8px; }
+  .phases-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .phase-btn { min-width: 0; min-height: 105px; padding: 10px; border-radius: 12px; }
+  .phase-num { font-size: 0.66rem; }
+  .phase-name { font-size: 0.82rem; line-height: 1.25; }
+  .phase-meta { gap: 4px; align-items: flex-start; flex-direction: column; font-size: 0.67rem; }
+  .phase-level-label { font-size: 0.65rem; }
+  .oral-nasal-grid, .conjugator-layout, .phrase-generator-layout {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px;
+  }
+  .grammar-box, .verb-selector-panel, .conjugation-result-panel { padding: 13px; border-radius: 14px; }
+  .grammar-box h3 { font-size: 0.96rem; }
+  .grammar-box p { font-size: 0.82rem; }
+  .grammar-example { font-size: 0.79rem; }
+  .verb-selector-panel { position: static; }
+  .verb-list-scroll { max-height: 245px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .verb-pick-btn { min-width: 0; padding: 9px; align-items: flex-start; }
+  .verb-pick-main { font-size: 0.82rem !important; }
+  .verb-pick-sub { font-size: 0.7rem !important; }
+  .verb-badges-right { display: none; }
+  .verb-filter-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .type-pill-btn { min-width: 0; padding: 8px 5px; font-size: 0.72rem; }
+  .tense-pills { gap: 6px; margin: 10px 0 13px; }
+  .tense-btn { padding: 8px 10px; font-size: 0.75rem; }
+  .conj-table { min-width: 460px; }
+  .conjugation-result-panel { overflow-x: auto; }
+  .search-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .search-input, input, select, textarea { font-size: 16px; }
+  .search-input { width: 100%; min-width: 0; padding: 11px 12px; }
+  .filter-select { width: 100%; min-width: 0; padding: 11px 12px; }
+  .alphabet-bar { display: flex; flex-wrap: nowrap; overflow-x: auto; padding: 8px; gap: 5px; }
+  .alpha-btn { flex: 0 0 auto; min-width: 38px; min-height: 38px; }
+  .dict-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dict-card { min-width: 0; padding: 10px; border-radius: 12px; }
+  .dict-word { font-size: 0.94rem; overflow-wrap: anywhere; }
+  .dict-meaning { font-size: 0.79rem; line-height: 1.4; }
+  .dict-footer-variant { font-size: 0.69rem; }
+  .phrase-generator-controls, .phrase-generator-result, .phrase-report-panel,
+  .phrase-bank-panel, .phrase-check-panel, .panel-block { padding: 14px; border-radius: 14px; }
+  .phrase-bank-filters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .phrase-bank-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; max-height: 360px; }
+  .phrase-word { min-width: 0; padding: 9px; overflow-wrap: anywhere; }
+  .phrase-word strong { font-size: 0.84rem; }
+  .phrase-word small { font-size: 0.72rem; }
+  .phrase-draft-box { padding: 11px; }
+  .phrase-draft, .phrase-draft-translation, .phrase-draft-guidance { overflow-wrap: anywhere; }
+  .phrase-bank-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .phrase-bank-actions button { min-width: 0; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 13px; }
+  .kpi-card { min-width: 0; padding: 12px; border-radius: 13px; }
+  .kpi-label { font-size: 0.7rem; }
+  .kpi-val { font-size: 1.35rem; overflow-wrap: anywhere; }
+  .kpi-sub { font-size: 0.68rem; }
+  .panel-block { margin-bottom: 12px; }
+  .panel-block h3 { font-size: 0.98rem; line-height: 1.35; }
+  .weakness-banner { padding: 12px; align-items: stretch; }
+  .weakness-banner button { width: 100%; }
+  .inline-practice-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .backup-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .backup-actions button, .btn-secondary, .primary-action { min-height: 44px; }
+  .history-table { min-width: 560px; }
+  .lesson-overlay { padding: 0; align-items: flex-end; }
+  .lesson-overlay.active { align-items: flex-end; }
+  .lesson-box {
+    width: 100%; max-width: none; max-height: 92dvh; overflow-y: auto;
+    border-radius: 20px 20px 0 0; padding: 16px 13px calc(18px + env(safe-area-inset-bottom));
+  }
+  .lesson-top { gap: 8px; margin-bottom: 14px; }
+  .close-lesson { padding: 9px 11px; font-size: 0.82rem; }
+  .question-prompt { font-size: 1.08rem; line-height: 1.4; }
+  .question-sub { font-size: 0.82rem; }
+  .options-list { gap: 8px; }
+  .option-btn { padding: 12px; font-size: 0.9rem; }
+  .feedback-area { padding: 11px; font-size: 0.88rem; }
+  .primary-action { padding: 12px; }
+  .rodape-app { padding: 16px 10px; font-size: 0.75rem; }
+}
+
+/* Celulares estreitos */
+@media (max-width: 380px) {
+  .brand-text h1 { font-size: 0.94rem; }
+  .brand-text p { font-size: 0.62rem; }
+  .stat-pill { font-size: 0.64rem; }
+  .phases-grid, .dict-grid, .phrase-bank-list { grid-template-columns: minmax(0, 1fr); }
+  .phase-btn { min-height: 88px; }
+  .phase-meta { flex-direction: row; align-items: center; }
+  .nav-btn { min-width: 105px; font-size: 0.73rem; }
+}
+
+/* Telas com toque: remove efeitos de hover que causam saltos */
+@media (hover: none) {
+  .nav-btn:hover, .phase-btn:hover, .dict-card:hover, .phrase-word:hover { transform: none; }
+}
