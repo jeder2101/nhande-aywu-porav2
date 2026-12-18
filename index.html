@@ -2160,11 +2160,18 @@ function getPhaseDifficulty(phaseIndexInUnit) {
   const idx = Math.min(4, Math.floor((Math.max(0, phaseIndexInUnit) * 5) / 6));
   return levels[idx];
 }
+function isPhaseUnlocked(phaseId) {
+  const id = Number(phaseId);
+  if (id === 1) return true;
+  const completed = (state.completedPhases || []).map(Number);
+  return completed.includes(id - 1);
+}
 function renderUnits() {
   const container = document.getElementById("units-container");
   container.innerHTML = "";
+  const completedIds = (state.completedPhases || []).map(Number);
   UNITS_DATA.forEach(unit => {
-    const doneInUnit = unit.phases.filter(p => state.completedPhases.includes(p.id)).length;
+    const doneInUnit = unit.phases.filter(p => completedIds.includes(Number(p.id))).length;
     const card = document.createElement("div");
     card.className = "unit-card" + (unit.isExtended ? " extended-unit" : "");
     card.innerHTML = `
@@ -2180,12 +2187,14 @@ function renderUnits() {
     container.appendChild(card);
     const grid = document.getElementById("unit-phases-" + unit.id);
     unit.phases.forEach((phase, phaseIdx) => {
-      const isDone = state.completedPhases.includes(phase.id);
+      const isDone = completedIds.includes(Number(phase.id));
+      const isUnlocked = isPhaseUnlocked(phase.id);
       const diff = getPhaseDifficulty(phaseIdx);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "phase-btn " + diff.cls + (isDone ? " completed" : "");
-      btn.onclick = () => openLesson(unit, phase);
+      btn.className = "phase-btn " + diff.cls + (isDone ? " completed" : "") + (!isUnlocked ? " locked" : "");
+      btn.disabled = !isUnlocked;
+      btn.onclick = isUnlocked ? () => openLesson(unit, phase) : null;
       btn.innerHTML = `
         <div>
           <div class="phase-num">Fase ${phase.id} • <span class="phase-level-label">${diff.label}</span></div>
@@ -2193,7 +2202,7 @@ function renderUnits() {
         </div>
         <div class="phase-meta">
           <span>${phase.items.length} questões</span>
-          <span>${isDone ? "✅ Concluída" : "▶ Iniciar"}</span>
+          <span>${isDone ? "✅ Concluída" : (isUnlocked ? "▶ Iniciar" : "🔒 Bloqueada")}</span>
         </div>
       `;
       grid.appendChild(btn);
@@ -2318,7 +2327,7 @@ function restartCurrentLesson() {
 function openNextPhase() {
   if (!activeLesson) return;
   const next = getNextPhaseEntry(activeLesson.phase.id);
-  if (next) {
+  if (next && isPhaseUnlocked(next.phase.id)) {
     openLesson(next.unit, next.phase);
   } else {
     closeLesson();
@@ -2423,7 +2432,7 @@ function handleQuestionAction() {
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
               <button type="button" class="btn-secondary" onclick="restartCurrentLesson()">🔁 Jogar novamente</button>
-              ${nextEntry ? `<button type="button" class="primary-action" onclick="openNextPhase()">Próxima fase (Fase ${nextEntry.phase.id}) →</button>` : ""}
+              ${(passed && nextEntry) ? `<button type="button" class="primary-action" onclick="openNextPhase()">Próxima fase (Fase ${nextEntry.phase.id}) →</button>` : ""}
               <button type="button" class="btn-secondary" onclick="closeLesson()">Voltar para a Trilha</button>
             </div>
           </div>
