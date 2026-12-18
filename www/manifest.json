@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "Nhande Aywu Porã",
+  "short_name": "Nhande Aywu",
+  "description": "Aplicativo de aprendizagem Guarani Nhandewa.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#112822",
+  "theme_color": "#112822",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
