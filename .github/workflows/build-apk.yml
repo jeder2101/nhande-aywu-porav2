@@ -23,11 +23,11 @@ jobs:
         with:
           node-version: 20
 
-          - name: Preparar Java
+      - name: Preparar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: '21'
 
       - name: Instalar dependências
         run: npm install
@@ -50,3 +50,4 @@ jobs:
           name: Nhande-Aywu-Pora-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
