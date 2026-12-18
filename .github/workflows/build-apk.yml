@@ -23,11 +23,11 @@ jobs:
         with:
           node-version: 20
 
-      - name: Preparar Java
+          - name: Preparar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Instalar dependências
         run: npm install
