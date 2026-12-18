@@ -1,0 +1,9 @@
+{
+  "appId": "org.karugwa.nhandeyaywupora",
+  "appName": "Nhande Aywu Porã",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false
+  }
+}
